@@ -1,51 +1,100 @@
-import { useState } from 'react'
-import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Routes, Route } from 'react-router-dom';
+import Navbar from './page/Navbar';
 import Home from './page/Home';
-import About from './page/About';
 import Service from './page/Service';
+import About from './page/About';
 import Contact from './page/Contact';
-import Navbar from './page/Navbar'
-// import reactLogo from './assets/react.svg'
-// import viteLogo from '/vite.svg'
-import './App.css'
+import AdminPanel from './AdminPanel'; // 👈 import the component
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
+const DEFAULT_ADMIN_PASSWORD = 'admin123';
+
+export default function App() {
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [password, setPassword] = useState('');
+  const [bookings, setBookings] = useState([]);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    fetch('http://127.0.0.1:8000/api/')
+      .then(res => res.json())
+      .then(data => setMessage(data.message))
+      .catch(err => console.error("Error fetching from Django:", err));
+  }, []);
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    if (password === DEFAULT_ADMIN_PASSWORD) {
+      setIsAdmin(true);
+      setPassword('');
+    } else {
+      alert('Incorrect password');
+    }
+  };
+
+  const handleApprove = (idx) => {
+    setBookings(prev =>
+      prev.map((b, i) =>
+        i === idx ? { ...b, status: 'approved' } : b
+      )
+    );
+  };
 
   return (
-      <Router>
-      <Navbar/>
+    <div style={{ background: 'black', minHeight: '100vh', color: 'white' }}>
+      <Navbar />
+
+      {/* Admin login */}
+      <div style={{ margin: 20 }}>
+        {!isAdmin && (
+          <form onSubmit={handleLogin} style={{ marginTop: 10 }}>
+            <h3>Admin Login</h3>
+            <input
+              type="password"
+              placeholder="Enter admin password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+            />
+            <button type="submit">Login</button>
+          </form>
+        )}
+      </div>
 
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route
+          path="/service"
+          element={
+            <Service
+              bookings={bookings}
+              setBookings={setBookings}
+              isAdmin={isAdmin}
+              onApprove={handleApprove}
+            />
+          }
+        />
         <Route path="/about" element={<About />} />
-        <Route path="/Service" element={<Service />} />
-        <Route path="/Contact" element={<Contact />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route
+          path="/admin"
+          element={
+            isAdmin ? (
+              <AdminPanel
+                selectedItem="Wedding Package"
+                price={0}
+                bookingDetails={bookings}
+              />
+            ) : (
+              <p style={{ color: 'red', padding: 20 }}>Unauthorized access</p>
+            )
+          }
+        />
       </Routes>
-    </Router>
-    // <>
-    //   <div>
-    //     <a href="https://vite.dev" target="_blank">
-    //       <img src={viteLogo} className="logo" alt="Vite logo" />
-    //     </a>
-    //     <a href="https://react.dev" target="_blank">
-    //       <img src={reactLogo} className="logo react" alt="React logo" />
-    //     </a>
-    //   </div>
-    //   <h1>Vite + React</h1>
-    //   <div className="card">
-    //     <button onClick={() => setCount((count) => count + 1)}>
-    //       count is {count}
-    //     </button>
-    //     <p>
-    //       Edit <code>src/App.jsx</code> and save to test HMR
-    //     </p>
-    //   </div>
-    //   <p className="read-the-docs">
-    //     Click on the Vite and React logos to learn more
-    //   </p>
-    // </>
-  )
-}
 
-export default App;
+      <div>
+        <p>{message}</p>
+      </div>
+    </div>
+  );
+}
